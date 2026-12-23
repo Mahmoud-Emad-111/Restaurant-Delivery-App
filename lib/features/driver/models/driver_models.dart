@@ -261,6 +261,53 @@ class DriverNotification {
   final DateTime? createdAt;
   final JsonMap? entity;
 
+  String get displayTitle => switch (type) {
+    'NEW_ORDER' => 'طلب جديد',
+    'ORDER_CONFIRMED' => 'تم تأكيد الطلب',
+    'ORDER_CANCELLED' => 'تم إلغاء الطلب',
+    'KITCHEN_QUEUED' => 'الطلب في انتظار التحضير',
+    'KITCHEN_PREPARATION_STARTED' => 'بدأ تحضير الطلب',
+    'KITCHEN_READY' => 'الطلب جاهز',
+    'KITCHEN_CANCELLED' => 'تم إلغاء طلب المطبخ',
+    'DELIVERY_ASSIGNED' => 'طلب جديد مسند إليك',
+    'DELIVERY_REASSIGNED' => 'تم تعديل إسناد الطلب',
+    'DELIVERY_PICKED_UP' => 'تم استلام الطلب',
+    'DELIVERY_ON_THE_WAY' => 'الطلب في الطريق',
+    'DELIVERY_DELIVERED' => 'تم تسليم الطلب',
+    'DELIVERY_FAILED' => 'تعذر تسليم الطلب',
+    'DELIVERY_CANCELLED' => 'تم إلغاء التوصيل',
+    'TRIP_ASSIGNED' => 'رحلة جديدة مسندة إليك',
+    'TRIP_REASSIGNED' => 'تم تعديل إسناد الرحلة',
+    'TRIP_UPDATED' => 'تم تحديث الرحلة',
+    'TRIP_CANCELLED' => 'تم إلغاء الرحلة',
+    _ => title.isEmpty ? 'إشعار جديد' : title,
+  };
+
+  String get displayMessage => switch (type) {
+    'DELIVERY_ASSIGNED' =>
+      'تم إسناد طلب جديد إليك. افتح الطلب لمراجعة التفاصيل والاستعداد للتوصيل.',
+    'DELIVERY_REASSIGNED' =>
+      'تم تعديل إسناد الطلب. راجع تفاصيله مع مشرف الفرع.',
+    'DELIVERY_PICKED_UP' => 'تم تأكيد استلام الطلب من الفرع.',
+    'DELIVERY_ON_THE_WAY' => 'تم تحديث حالة الطلب إلى: في الطريق إلى العميل.',
+    'DELIVERY_DELIVERED' => 'تم تأكيد تسليم الطلب للعميل.',
+    'DELIVERY_FAILED' => 'تعذر تسليم الطلب. راجع السبب وتواصل مع مشرف الفرع.',
+    'DELIVERY_CANCELLED' => 'تم إلغاء توصيل هذا الطلب.',
+    'TRIP_ASSIGNED' =>
+      'تم إسناد رحلة توصيل إليك. افتح الرحلة لمراجعة الطلبات والمحطات.',
+    'TRIP_REASSIGNED' => 'تم تعديل إسناد الرحلة. راجعها مع مشرف الفرع.',
+    'TRIP_UPDATED' => 'تم تحديث إحدى رحلاتك. افتح تفاصيل الرحلة لمراجعتها.',
+    'TRIP_CANCELLED' => 'تم إلغاء الرحلة. تواصل مع مشرف الفرع عند الحاجة.',
+    'NEW_ORDER' => 'يوجد طلب جديد في انتظار مراجعة فريق الفرع.',
+    'ORDER_CONFIRMED' => 'تم تأكيد الطلب.',
+    'ORDER_CANCELLED' => 'تم إلغاء الطلب.',
+    'KITCHEN_QUEUED' => 'طلب جديد في انتظار التحضير بالمطبخ.',
+    'KITCHEN_PREPARATION_STARTED' => 'بدأ المطبخ تحضير الطلب.',
+    'KITCHEN_READY' => 'أصبح الطلب جاهزاً.',
+    'KITCHEN_CANCELLED' => 'تم إلغاء طلب المطبخ.',
+    _ => message,
+  };
+
   factory DriverNotification.fromJson(JsonMap json) {
     return DriverNotification(
       id: _asInt(json['id']),

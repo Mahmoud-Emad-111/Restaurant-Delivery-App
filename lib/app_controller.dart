@@ -40,12 +40,16 @@ class DriverAppController extends ChangeNotifier {
   DriverProfile? driver;
   DeliveryTrip? activeTrip;
   List<DeliveryTrip> trips = const [];
+  List<DriverDelivery> standaloneDeliveries = const [];
   List<DriverNotification> notifications = const [];
   int unreadNotificationCount = 0;
   LocationAccessState locationAccess = LocationAccessState.unknown;
 
   int _notificationPage = 1;
   bool _hasMoreNotifications = true;
+  bool _notificationsUnreadOnly = false;
+
+  bool get hasMoreNotifications => _hasMoreNotifications;
 
   Future<void> initialize() async {
     try {
@@ -274,6 +278,22 @@ class DriverAppController extends ChangeNotifier {
       activeTrip = null;
     }
 
+    final deliveriesResponse = await apiClient.get(
+      'driver/deliveries',
+      query: const {'page': '1'},
+    );
+    final tripDeliveryIds = trips
+        .where(
+          (trip) => trip.status == 'PLANNED' || trip.status == 'IN_PROGRESS',
+        )
+        .expand((trip) => trip.activeStops)
+        .map((stop) => stop.deliveryId)
+        .toSet();
+    standaloneDeliveries = _listData(deliveriesResponse)
+        .map(DriverDelivery.fromJson)
+        .where((delivery) => !tripDeliveryIds.contains(delivery.id))
+        .toList(growable: false);
+
     await _updateLocationTracking();
   }
 
@@ -293,6 +313,7 @@ class DriverAppController extends ChangeNotifier {
 
     isLoadingNotifications = true;
     errorMessage = null;
+    _notificationsUnreadOnly = unreadOnly;
     notifyListeners();
 
     try {
@@ -328,10 +349,11 @@ class DriverAppController extends ChangeNotifier {
     notifyListeners();
     try {
       final nextPage = _notificationPage + 1;
-      final response = await apiClient.get(
-        'notifications',
-        query: {'page': '$nextPage', 'per_page': '50'},
-      );
+      final query = <String, String>{'page': '$nextPage', 'per_page': '50'};
+      if (_notificationsUnreadOnly) {
+        query['unread'] = '1';
+      }
+      final response = await apiClient.get('notifications', query: query);
       final nextItems = _listData(response)
           .map(DriverNotification.fromJson)
           .toList(growable: false);
@@ -506,6 +528,7 @@ class DriverAppController extends ChangeNotifier {
     driver = null;
     activeTrip = null;
     trips = const [];
+    standaloneDeliveries = const [];
     notifications = const [];
     unreadNotificationCount = 0;
     isAuthenticated = false;

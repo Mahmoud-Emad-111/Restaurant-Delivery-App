@@ -102,7 +102,8 @@ Always/Allow all the time permission.
   Sanctum bearer token.
 - Profile: `GET /api/driver/me`.
 - Trips and deliveries: `GET /api/driver/trips`,
-  `GET /api/driver/trips/active`, `GET /api/driver/trips/{trip}`,
+  `GET /api/driver/trips/active`, `GET /api/driver/deliveries`,
+  `GET /api/driver/trips/{trip}`,
   `GET /api/driver/deliveries/{delivery}`, and
   `PATCH /api/driver/deliveries/{delivery}/status`.
 - Location: `POST /api/driver/location`, at most once per minute while an
@@ -115,6 +116,11 @@ Always/Allow all the time permission.
 The app applies delivery and trip changes only after the corresponding API call
 returns successfully; failed requests are shown as errors and are not treated
 as completed actions.
+
+Directly assigned deliveries that are not stops on a planned or active trip are
+shown separately on the driver home and trips screens. Notification labels and
+messages are displayed in Arabic in the Flutter app based on the notification
+type returned by the API.
 
 ## Emulator test checklist
 

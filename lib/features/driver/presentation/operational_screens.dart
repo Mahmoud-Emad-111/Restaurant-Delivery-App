@@ -1148,8 +1148,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         showDialog<void>(
           context: context,
           builder: (context) => AlertDialog(
-            title: Text(notification.title),
-            content: Text(notification.message),
+            title: Text(notification.displayTitle),
+            content: Text(notification.displayMessage),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
@@ -1175,99 +1175,159 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     return Column(
       children: [
         Container(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
           decoration: const BoxDecoration(
             color: AppColors.surface,
             border: Border(bottom: BorderSide(color: AppColors.outlineVariant)),
           ),
           child: Row(
             children: [
-              Text(
-                'الإشعارات',
-                style: Theme.of(context).textTheme.titleLarge
-                    ?.copyWith(fontWeight: FontWeight.w700),
+              CircleAvatar(
+                backgroundColor: AppColors.primaryContainer,
+                foregroundColor: AppColors.onPrimaryContainer,
+                child: const Icon(Icons.notifications_active_outlined),
               ),
-              const Spacer(),
-              TextButton(
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'الإشعارات',
+                      style: Theme.of(context).textTheme.titleLarge
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      widget.controller.unreadNotificationCount == 0
+                          ? 'أنت مطّلع على كل التنبيهات'
+                          : 'لديك ${widget.controller.unreadNotificationCount} إشعار غير مقروء',
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: AppColors.onSurfaceVariant),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'تحديد الكل كمقروء',
                 onPressed: widget.controller.unreadNotificationCount == 0
                     ? null
                     : _markAllRead,
-                child: const Text('تحديد الكل كمقروء'),
+                icon: const Icon(Icons.mark_email_read_outlined),
               ),
             ],
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: widget.controller.isReverbConnected
+                        ? AppColors.successContainer
+                        : AppColors.surfaceContainer,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        widget.controller.isReverbConnected
+                            ? Icons.wifi
+                            : Icons.wifi_off_outlined,
+                        color: widget.controller.isReverbConnected
+                            ? AppColors.success
+                            : AppColors.outline,
+                        size: 18,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          widget.controller.isReverbConnected
+                              ? 'التنبيهات الفورية متصلة'
+                              : 'التنبيهات الفورية غير متصلة',
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: widget.controller.isReverbConnected
+                                    ? AppColors.onSuccessContainer
+                                    : AppColors.onSurfaceVariant,
+                                fontWeight: FontWeight.w600,
+                              ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
           child: Row(
             children: [
               _FilterPill(
-                label: 'الكل',
+                label: 'كل الإشعارات',
                 selected: !_unreadOnly,
-                onTap: () => setState(() => _unreadOnly = false),
+                onTap: () => _changeUnreadFilter(false),
               ),
               const SizedBox(width: 8),
               _FilterPill(
                 label:
                     'غير مقروء (${widget.controller.unreadNotificationCount})',
                 selected: _unreadOnly,
-                onTap: () => setState(() => _unreadOnly = true),
+                onTap: () => _changeUnreadFilter(true),
               ),
-              const Spacer(),
-              if (widget.controller.isReverbConnected)
-                const Icon(Icons.wifi, color: AppColors.success, size: 18)
-              else
-                const Icon(
-                  Icons.wifi_off_outlined,
-                  color: AppColors.outline,
-                  size: 18,
-                ),
             ],
           ),
         ),
         Expanded(
           child: RefreshIndicator(
             onRefresh: _load,
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-              children: [
+            child: ListView.separated(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              itemCount: notifications.isEmpty
+                  ? 1
+                  : notifications.length +
+                        (widget.controller.isLoadingNotifications ||
+                                widget.controller.hasMoreNotifications
+                            ? 1
+                            : 0),
+              separatorBuilder: (_, _) => const SizedBox(height: 10),
+              itemBuilder: (context, index) {
                 if (widget.controller.isLoadingNotifications &&
-                    notifications.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 50),
-                    child: Center(
-                      child: CircularProgressIndicator(
-                        color: AppColors.primary,
-                      ),
-                    ),
-                  )
-                else if (notifications.isEmpty)
-                  const _EmptyPanel(
+                    notifications.isEmpty) {
+                  return const Center(
+                    child: CircularProgressIndicator(color: AppColors.primary),
+                  );
+                }
+                if (notifications.isEmpty) {
+                  return const _EmptyPanel(
                     icon: Icons.notifications_none,
                     title: 'لا توجد إشعارات',
-                    detail: 'ستظهر هنا تنبيهات الرحلات وتحديثات الطلبات.',
-                  )
-                else ...[
-                  ...notifications.map(
-                    (item) => Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: _NotificationTile(
-                        notification: item,
-                        onTap: () => _openNotification(item),
-                      ),
-                    ),
-                  ),
-                  if (widget.controller.isLoadingNotifications)
-                    const Center(
+                    detail:
+                        'ستظهر هنا إشعارات الطلبات المسندة وتحديثات رحلاتك.',
+                  );
+                }
+
+                if (index >= notifications.length) {
+                  if (widget.controller.isLoadingNotifications) {
+                    return const Center(
                       child: Padding(
                         padding: EdgeInsets.all(12),
                         child: CircularProgressIndicator(
                           color: AppColors.primary,
                         ),
                       ),
-                    )
-                  else
-                    TextButton(
+                    );
+                  }
+                  return Center(
+                    child: TextButton.icon(
                       onPressed: () async {
                         try {
                           await widget.controller.loadMoreNotifications();
@@ -1277,15 +1337,32 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           }
                         }
                       },
-                      child: const Text('تحميل المزيد'),
+                      icon: const Icon(Icons.expand_more),
+                      label: const Text('تحميل إشعارات أقدم'),
                     ),
-                ],
-              ],
+                  );
+                }
+
+                final notification = notifications[index];
+                return _NotificationTile(
+                  notification: notification,
+                  onTap: () => _openNotification(notification),
+                );
+              },
             ),
           ),
         ),
       ],
     );
+  }
+
+  void _changeUnreadFilter(bool unreadOnly) {
+    if (_unreadOnly == unreadOnly) {
+      return;
+    }
+
+    setState(() => _unreadOnly = unreadOnly);
+    unawaited(_load());
   }
 }
 
@@ -2012,24 +2089,57 @@ class _NotificationTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final icon = switch (notification.type) {
+      'DELIVERY_ASSIGNED' ||
+      'DELIVERY_REASSIGNED' ||
+      'DELIVERY_PICKED_UP' ||
+      'DELIVERY_ON_THE_WAY' ||
+      'DELIVERY_DELIVERED' ||
+      'DELIVERY_FAILED' ||
+      'DELIVERY_CANCELLED' => Icons.local_shipping_outlined,
+      'TRIP_ASSIGNED' ||
+      'TRIP_REASSIGNED' ||
+      'TRIP_UPDATED' ||
+      'TRIP_CANCELLED' => Icons.route_outlined,
+      'KITCHEN_QUEUED' ||
+      'KITCHEN_PREPARATION_STARTED' ||
+      'KITCHEN_READY' ||
+      'KITCHEN_CANCELLED' => Icons.restaurant_outlined,
+      'NEW_ORDER' ||
+      'ORDER_CONFIRMED' ||
+      'ORDER_CANCELLED' => Icons.receipt_long_outlined,
+      _ => Icons.notifications_outlined,
+    };
+
     return Material(
-      color: notification.isRead
-          ? AppColors.surface
-          : AppColors.primaryContainer,
+      color: AppColors.surface,
       borderRadius: BorderRadius.circular(10),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(10),
-        child: Padding(
+        child: Container(
           padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: notification.isRead
+                ? AppColors.surface
+                : AppColors.primaryContainer.withValues(alpha: .42),
+            border: Border.all(
+              color: notification.isRead
+                  ? AppColors.outlineVariant
+                  : AppColors.primary.withValues(alpha: .38),
+            ),
+            borderRadius: BorderRadius.circular(10),
+          ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                notification.isRead
-                    ? Icons.notifications_outlined
-                    : Icons.notifications_active_outlined,
-                color: AppColors.primary,
+              CircleAvatar(
+                radius: 22,
+                backgroundColor: notification.isRead
+                    ? AppColors.surfaceContainer
+                    : AppColors.primaryContainer,
+                foregroundColor: AppColors.primary,
+                child: Icon(icon, size: 21),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -2037,33 +2147,81 @@ class _NotificationTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      notification.title,
-                      style: Theme.of(context).textTheme.titleSmall
-                          ?.copyWith(fontWeight: FontWeight.w700),
+                      notification.displayTitle,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: notification.isRead
+                            ? FontWeight.w600
+                            : FontWeight.w700,
+                      ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 5),
                     Text(
-                      notification.message,
-                      style: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(color: AppColors.onSurfaceVariant),
+                      notification.displayMessage,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.onSurfaceVariant,
+                        height: 1.45,
+                      ),
+                    ),
+                    const SizedBox(height: 9),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.schedule_outlined,
+                          size: 14,
+                          color: AppColors.outline,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          _notificationTimeLabel(notification.createdAt),
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(color: AppColors.outline),
+                        ),
+                        if (!notification.isRead) ...[
+                          const SizedBox(width: 10),
+                          const _StatusPill(
+                            label: 'جديد',
+                            color: AppColors.primaryContainer,
+                            textColor: AppColors.onPrimaryContainer,
+                          ),
+                        ],
+                      ],
                     ),
                   ],
                 ),
               ),
-              if (!notification.isRead)
-                const Padding(
-                  padding: EdgeInsets.only(top: 5),
-                  child: CircleAvatar(
-                    radius: 4,
-                    backgroundColor: AppColors.primary,
-                  ),
-                ),
+              const SizedBox(width: 6),
+              const Icon(Icons.chevron_left, color: AppColors.outline),
             ],
           ),
         ),
       ),
     );
   }
+}
+
+String _notificationTimeLabel(DateTime? createdAt) {
+  if (createdAt == null) {
+    return 'وقت غير محدد';
+  }
+
+  final difference = DateTime.now().difference(createdAt.toLocal());
+  if (difference.isNegative || difference.inMinutes == 0) {
+    return 'الآن';
+  }
+  if (difference.inMinutes < 60) {
+    return 'منذ ${difference.inMinutes} دقيقة';
+  }
+  if (difference.inHours < 24) {
+    return 'منذ ${difference.inHours} ساعة';
+  }
+  if (difference.inDays < 7) {
+    return 'منذ ${difference.inDays} يوم';
+  }
+
+  final localDate = createdAt.toLocal();
+  return '${localDate.day}/${localDate.month}/${localDate.year}';
 }
 
 String _profileInitial(String? name) {

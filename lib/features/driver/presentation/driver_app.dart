@@ -574,6 +574,17 @@ class HomeScreen extends StatelessWidget {
   final VoidCallback onOpenTrips;
   final VoidCallback onOpenNotifications;
 
+  void _openStandaloneDelivery(BuildContext context, DriverDelivery delivery) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => DeliveryDetailsScreen(
+          controller: controller,
+          deliveryId: delivery.id,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final profile = controller.driver;
@@ -654,6 +665,35 @@ class HomeScreen extends StatelessWidget {
                 foreground: AppColors.onWarningContainer,
               ),
             ),
+          if (controller.standaloneDeliveries.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Row(
+                children: [
+                  Text(
+                    'طلبات مسندة خارج رحلة',
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(width: 8),
+                  _StatusPill(
+                    label: '${controller.standaloneDeliveries.length} طلب',
+                    color: AppColors.primaryContainer,
+                    textColor: AppColors.onPrimaryContainer,
+                  ),
+                ],
+              ),
+            ),
+            ...controller.standaloneDeliveries.map(
+              (delivery) => Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                child: _StandaloneDeliveryCard(
+                  delivery: delivery,
+                  onTap: () => _openStandaloneDelivery(context, delivery),
+                ),
+              ),
+            ),
+          ],
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
             child: activeTrip == null
@@ -873,11 +913,124 @@ class _TripsScreenState extends State<TripsScreen> {
                       ),
                     ),
                   ),
+                if (!_showHistory &&
+                    widget.controller.standaloneDeliveries.isNotEmpty) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(0, 18, 0, 10),
+                    child: Text(
+                      'طلبات مسندة خارج رحلة',
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  ...widget.controller.standaloneDeliveries.map(
+                    (delivery) => Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: _StandaloneDeliveryCard(
+                        delivery: delivery,
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (context) => DeliveryDetailsScreen(
+                              controller: widget.controller,
+                              deliveryId: delivery.id,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
         ),
       ],
+    );
+  }
+}
+
+class _StandaloneDeliveryCard extends StatelessWidget {
+  const _StandaloneDeliveryCard({required this.delivery, required this.onTap});
+
+  final DriverDelivery delivery;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final orderLabel = delivery.orderNumber?.isNotEmpty == true
+        ? delivery.orderNumber!
+        : '${delivery.orderId}';
+    final statusLabel = switch (delivery.status) {
+      'ASSIGNED' => 'مسند إليك',
+      'PICKED_UP' => 'تم الاستلام',
+      'ON_THE_WAY' => 'في الطريق',
+      _ => delivery.status,
+    };
+
+    return Material(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            border: Border.all(color: AppColors.outlineVariant),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            children: [
+              CircleAvatar(
+                backgroundColor: AppColors.primaryContainer,
+                foregroundColor: AppColors.onPrimaryContainer,
+                child: const Icon(Icons.receipt_long_outlined),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'طلب #$orderLabel',
+                      style: Theme.of(context).textTheme.titleSmall
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      delivery.customerName.isEmpty
+                          ? 'بيانات العميل غير متاحة'
+                          : delivery.customerName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: AppColors.onSurfaceVariant),
+                    ),
+                    if (delivery.address.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        delivery.address,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelSmall
+                            ?.copyWith(color: AppColors.outline),
+                      ),
+                    ],
+                    const SizedBox(height: 8),
+                    _StatusPill(
+                      label: statusLabel,
+                      color: AppColors.primaryContainer,
+                      textColor: AppColors.onPrimaryContainer,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Icon(Icons.chevron_left, color: AppColors.outline),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -1534,14 +1687,14 @@ class _NotificationCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      notification.title,
+                      notification.displayTitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodyMedium
                           ?.copyWith(fontWeight: FontWeight.w600),
                     ),
                     Text(
-                      notification.message,
+                      notification.displayMessage,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodySmall

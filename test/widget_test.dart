@@ -62,6 +62,22 @@ void main() {
     expect(mapItem.modifiers, 'كبير • بدون ثلج');
   });
 
+  test('delivery assignment notifications are displayed in Arabic', () {
+    final notification = DriverNotification.fromJson({
+      'id': 8,
+      'type': 'DELIVERY_ASSIGNED',
+      'title': 'New delivery assigned',
+      'message': 'A delivery has been assigned to you.',
+      'is_read': false,
+    });
+
+    expect(notification.displayTitle, 'طلب جديد مسند إليك');
+    expect(
+      notification.displayMessage,
+      'تم إسناد طلب جديد إليك. افتح الطلب لمراجعة التفاصيل والاستعداد للتوصيل.',
+    );
+  });
+
   testWidgets('login screen presents the supported email login form', (
     tester,
   ) async {
@@ -81,6 +97,41 @@ void main() {
     expect(find.text('البريد الإلكتروني'), findsOneWidget);
     expect(find.byType(TextFormField), findsNWidgets(2));
     expect(find.text('name@example.com'), findsOneWidget);
+  });
+
+  testWidgets('home screen shows deliveries assigned outside a trip', (
+    tester,
+  ) async {
+    final controller = _createController();
+    controller.standaloneDeliveries = [
+      DriverDelivery.fromJson({
+        'id': 52,
+        'order_id': 13,
+        'order_number': 'DEL-1001',
+        'status': 'ASSIGNED',
+        'customer': {'name': 'عميل تجريبي', 'address': 'شارع النيل'},
+        'order_items': [],
+      }),
+    ];
+    addTearDown(controller.apiClient.close);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: HomeScreen(
+            controller: controller,
+            onOpenTrips: () {},
+            onOpenNotifications: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('طلبات مسندة خارج رحلة'), findsOneWidget);
+    expect(find.text('طلب #DEL-1001'), findsOneWidget);
+    expect(find.text('عميل تجريبي'), findsOneWidget);
   });
 }
 

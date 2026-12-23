@@ -65,14 +65,14 @@ class ApiClient {
       throw const ApiException(message: 'عنوان API غير صالح.');
     }
 
-    final uri = baseUri.resolve(normalizedEndpoint).replace(
-      queryParameters: query.isEmpty ? null : query,
-    );
+    final uri = baseUri
+        .resolve(normalizedEndpoint)
+        .replace(queryParameters: query.isEmpty ? null : query);
 
     try {
-      final request = await _httpClient.openUrl(method, uri).timeout(
-        const Duration(seconds: 20),
-      );
+      final request = await _httpClient
+          .openUrl(method, uri)
+          .timeout(const Duration(seconds: 20));
       request.headers
         ..set(HttpHeaders.acceptHeader, 'application/json')
         ..set(HttpHeaders.contentTypeHeader, 'application/json');
@@ -94,9 +94,10 @@ class ApiClient {
       final response = await request.close().timeout(
         const Duration(seconds: 20),
       );
-      final responseBody = await utf8.decoder.bind(response).join().timeout(
-        const Duration(seconds: 20),
-      );
+      final responseBody = await utf8.decoder
+          .bind(response)
+          .join()
+          .timeout(const Duration(seconds: 20));
 
       Map<String, dynamic> decoded = {};
       if (responseBody.isNotEmpty) {
@@ -146,7 +147,8 @@ class ApiClient {
       }
     }
 
-    final message = body['message']?.toString() ??
+    final message =
+        body['message']?.toString() ??
         'تعذر إكمال الطلب (رمز الخطأ $statusCode).';
 
     return ApiException(

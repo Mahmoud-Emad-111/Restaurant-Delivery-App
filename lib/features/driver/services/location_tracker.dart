@@ -102,21 +102,22 @@ class LocationTracker {
   }
 
   void _startIosLocationStream() {
-    _iosPositionSubscription = Geolocator.getPositionStream(
-      locationSettings: AppleSettings(
-        accuracy: LocationAccuracy.high,
-        distanceFilter: 50,
-        activityType: ActivityType.automotiveNavigation,
-        pauseLocationUpdatesAutomatically: false,
-        showBackgroundLocationIndicator: true,
-        allowBackgroundLocationUpdates: true,
-      ),
-    ).listen(
-      (position) => unawaited(_sendIosLocation(position)),
-      onError: (Object error) {
-        onError('تعذر الحصول على تحديث الموقع أثناء الرحلة.');
-      },
-    );
+    _iosPositionSubscription =
+        Geolocator.getPositionStream(
+          locationSettings: AppleSettings(
+            accuracy: LocationAccuracy.high,
+            distanceFilter: 50,
+            activityType: ActivityType.automotiveNavigation,
+            pauseLocationUpdatesAutomatically: false,
+            showBackgroundLocationIndicator: true,
+            allowBackgroundLocationUpdates: true,
+          ),
+        ).listen(
+          (position) => unawaited(_sendIosLocation(position)),
+          onError: (Object error) {
+            onError('تعذر الحصول على تحديث الموقع أثناء الرحلة.');
+          },
+        );
   }
 
   Future<void> _sendIosLocation(Position position) async {

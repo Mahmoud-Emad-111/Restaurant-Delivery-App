@@ -543,7 +543,6 @@ class _DriverHomeShellState extends State<DriverHomeShell> {
       HomeScreen(
         controller: widget.controller,
         onOpenTrips: () => _selectTab(1),
-        onOpenNotifications: () => _selectTab(2),
       ),
       TripsScreen(controller: widget.controller),
       NotificationsScreen(controller: widget.controller),
@@ -566,13 +565,11 @@ class HomeScreen extends StatelessWidget {
   const HomeScreen({
     required this.controller,
     required this.onOpenTrips,
-    required this.onOpenNotifications,
     super.key,
   });
 
   final DriverAppController controller;
   final VoidCallback onOpenTrips;
-  final VoidCallback onOpenNotifications;
 
   void _openStandaloneDelivery(BuildContext context, DriverDelivery delivery) {
     Navigator.of(context).push(
@@ -588,68 +585,162 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final profile = controller.driver;
+    final driverName = profile?.name.trim();
+    final greeting = driverName == null || driverName.isEmpty
+        ? 'أهلاً بك'
+        : 'أهلاً، $driverName';
+    final branchName = profile?.branchName;
     final activeTrip = controller.activeTrip;
     final nextTrip = controller.trips
-        .where((trip) => trip.status == 'PLANNED')
+        .where((trip) => trip.status == 'PLANNED' && trip.id != activeTrip?.id)
         .firstOrNull;
-    final latestNotification = controller.notifications.firstOrNull;
+    final remainingTripStops =
+        activeTrip?.activeStops.where((stop) => !stop.isCompleted).length ?? 0;
+    final activeWorkCount =
+        controller.standaloneDeliveries.length + remainingTripStops;
+    final availability = switch (profile?.availabilityStatus) {
+      'AVAILABLE' => (
+        'متاح',
+        const Color(0x2634D399),
+        const Color(0xFFD1FAE5),
+        Icons.check_circle_outline,
+      ),
+      'UNAVAILABLE' => (
+        'غير متاح',
+        const Color(0x26FFFFFF),
+        AppColors.outlineVariant,
+        Icons.pause_circle_outline,
+      ),
+      _ => (
+        'الحالة غير متاحة',
+        const Color(0x26FFFFFF),
+        AppColors.outlineVariant,
+        Icons.info_outline,
+      ),
+    };
 
     return RefreshIndicator(
       onRefresh: controller.refreshOperationalData,
       child: ListView(
-        padding: const EdgeInsets.only(bottom: 20),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
           Container(
-            color: AppColors.surface,
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-            child: Row(
-              children: [
-                CircleAvatar(
-                  backgroundColor: AppColors.deepEvergreen,
-                  foregroundColor: AppColors.onDeepEvergreen,
-                  child: Text(_initial(profile?.name)),
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+                colors: [AppColors.deepEvergreen, Color(0xFF1F2937)],
+              ),
+              borderRadius: BorderRadius.circular(22),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x1A111827),
+                  blurRadius: 18,
+                  offset: Offset(0, 8),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'أهلاً، ${profile?.name ?? ''}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 25,
+                      backgroundColor: const Color(0x26FFFFFF),
+                      foregroundColor: AppColors.onDeepEvergreen,
+                      child: Text(
+                        _initial(profile?.name),
                         style: Theme.of(context).textTheme.titleMedium
                             ?.copyWith(fontWeight: FontWeight.w700),
                       ),
-                      Text(
-                        profile?.branchName ?? 'فرع غير محدد',
-                        style: Theme.of(context).textTheme.labelMedium
-                            ?.copyWith(color: AppColors.onSurfaceVariant),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            greeting,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(
+                                  color: AppColors.onDeepEvergreen,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            branchName == null || branchName.isEmpty
+                                ? 'فرع غير محدد'
+                                : branchName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: AppColors.outlineVariant),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                    IconButton(
+                      tooltip: 'تحديث البيانات',
+                      onPressed: controller.isRefreshing
+                          ? null
+                          : () =>
+                                unawaited(controller.refreshOperationalData()),
+                      color: AppColors.onDeepEvergreen,
+                      icon: const Icon(Icons.refresh_rounded),
+                    ),
+                  ],
                 ),
-                _StatusPill(
-                  label:
-                      controller.locationAccess == LocationAccessState.enabled
-                      ? 'GPS مفعل'
-                      : 'GPS غير مفعل',
-                  color:
-                      controller.locationAccess == LocationAccessState.enabled
-                      ? AppColors.successContainer
-                      : AppColors.warningContainer,
-                  textColor:
-                      controller.locationAccess == LocationAccessState.enabled
-                      ? AppColors.onSuccessContainer
-                      : AppColors.onWarningContainer,
-                  icon: Icons.location_on_outlined,
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    _StatusPill(
+                      label: availability.$1,
+                      color: availability.$2,
+                      textColor: availability.$3,
+                      icon: availability.$4,
+                    ),
+                  ],
+                ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: Divider(height: 1, color: Color(0x33FFFFFF)),
+                ),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.assignment_outlined,
+                      color: Color(0xFFFFB38A),
+                      size: 22,
+                    ),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Text(
+                        'المهام المسندة إليك',
+                        style: Theme.of(context).textTheme.bodyMedium
+                            ?.copyWith(color: AppColors.onDeepEvergreen),
+                      ),
+                    ),
+                    Text(
+                      '$activeWorkCount',
+                      style: Theme.of(context).textTheme.headlineSmall
+                          ?.copyWith(
+                            color: AppColors.onDeepEvergreen,
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
           if (controller.errorMessage != null)
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+              padding: const EdgeInsets.only(top: 14),
               child: _ErrorBanner(
                 message: controller.errorMessage!,
                 onRetry: controller.refreshOperationalData,
@@ -657,7 +748,7 @@ class HomeScreen extends StatelessWidget {
             ),
           if (controller.actionMessage != null)
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+              padding: const EdgeInsets.only(top: 10),
               child: _InlineNotice(
                 message: controller.actionMessage!,
                 icon: Icons.info_outline,
@@ -665,17 +756,39 @@ class HomeScreen extends StatelessWidget {
                 foreground: AppColors.onWarningContainer,
               ),
             ),
+          if (activeTrip != null) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(2, 22, 2, 10),
+              child: Text(
+                'رحلتك',
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ),
+            _ActiveTripCard(
+              trip: activeTrip,
+              onOpen: () => _openTrip(context, controller, activeTrip.id),
+              onMap: activeTrip.nextStop?.delivery == null
+                  ? null
+                  : () => _openRoute(
+                      context,
+                      activeTrip,
+                      activeTrip.nextStop!.delivery!,
+                    ),
+            ),
+          ],
           if (controller.standaloneDeliveries.isNotEmpty) ...[
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              padding: const EdgeInsets.fromLTRB(2, 22, 2, 10),
               child: Row(
                 children: [
-                  Text(
-                    'طلبات مسندة خارج رحلة',
-                    style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w700),
+                  Expanded(
+                    child: Text(
+                      'الطلبات المسندة',
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
                   ),
-                  const SizedBox(width: 8),
                   _StatusPill(
                     label: '${controller.standaloneDeliveries.length} طلب',
                     color: AppColors.primaryContainer,
@@ -686,7 +799,7 @@ class HomeScreen extends StatelessWidget {
             ),
             ...controller.standaloneDeliveries.map(
               (delivery) => Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                padding: const EdgeInsets.only(bottom: 10),
                 child: _StandaloneDeliveryCard(
                   delivery: delivery,
                   onTap: () => _openStandaloneDelivery(context, delivery),
@@ -694,100 +807,44 @@ class HomeScreen extends StatelessWidget {
               ),
             ),
           ],
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-            child: activeTrip == null
-                ? _NoActiveTripCard()
-                : _ActiveTripCard(
-                    trip: activeTrip,
-                    onOpen: () => _openTrip(context, controller, activeTrip.id),
-                    onMap: activeTrip.nextStop?.delivery == null
-                        ? null
-                        : () => _openRoute(
-                            context,
-                            activeTrip,
-                            activeTrip.nextStop!.delivery!,
-                          ),
-                  ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _MetricCard(
-                    label: 'محطات مكتملة',
-                    value: activeTrip == null
-                        ? '—'
-                        : '${activeTrip.completedStopCount}',
-                    icon: Icons.task_alt,
-                    color: AppColors.success,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _MetricCard(
-                    label: 'محطات متبقية',
-                    value: activeTrip == null
-                        ? '—'
-                        : '${activeTrip.activeStops.length - activeTrip.completedStopCount}',
-                    icon: Icons.route_outlined,
-                    color: AppColors.primary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 22, 16, 8),
-            child: Row(
-              children: [
-                Text(
-                  'الرحلة القادمة',
-                  style: Theme.of(context).textTheme.titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w700),
-                ),
-                const Spacer(),
-                TextButton(
-                  onPressed: onOpenTrips,
-                  child: const Text('كل الرحلات'),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: nextTrip == null
-                ? const _EmptyCard(
-                    icon: Icons.schedule,
-                    title: 'لا توجد رحلة مجدولة',
-                    detail: 'ستظهر هنا الرحلات التي يسندها الفرع إليك.',
-                  )
-                : _TripListCard(
-                    trip: nextTrip,
-                    onTap: () => _openTrip(context, controller, nextTrip.id),
-                  ),
-          ),
-          if (latestNotification != null) ...[
+          if (nextTrip != null) ...[
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-              child: Text(
-                'آخر تنبيه',
-                style: Theme.of(context).textTheme.titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w700),
+              padding: const EdgeInsets.fromLTRB(2, 22, 2, 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'رحلة مجدولة',
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: onOpenTrips,
+                    child: const Text('كل الرحلات'),
+                  ),
+                ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: _NotificationCard(
-                notification: latestNotification,
-                onTap: onOpenNotifications,
-              ),
+            _TripListCard(
+              trip: nextTrip,
+              onTap: () => _openTrip(context, controller, nextTrip.id),
             ),
           ],
+          if (activeTrip == null &&
+              nextTrip == null &&
+              controller.standaloneDeliveries.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: 22),
+              child: _EmptyCard(
+                icon: Icons.inbox_outlined,
+                title: 'لا توجد مهام مسندة حالياً',
+                detail: 'ستظهر هنا طلباتك ورحلاتك بعد إسنادها من الفرع.',
+              ),
+            ),
           if (controller.isRefreshing)
             const Padding(
-              padding: EdgeInsets.all(16),
+              padding: EdgeInsets.only(top: 18),
               child: LinearProgressIndicator(
                 minHeight: 2,
                 color: AppColors.primary,
@@ -1359,55 +1416,6 @@ class _DriverNavigationBar extends StatelessWidget {
   }
 }
 
-class _MetricCard extends StatelessWidget {
-  const _MetricCard({
-    required this.label,
-    required this.value,
-    required this.icon,
-    required this.color,
-  });
-
-  final String label;
-  final String value;
-  final IconData icon;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        border: Border.all(color: AppColors.outlineVariant),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  label,
-                  style: Theme.of(context).textTheme.labelMedium
-                      ?.copyWith(color: AppColors.onSurfaceVariant),
-                ),
-              ),
-              Icon(icon, size: 19, color: color),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            value,
-            style: Theme.of(context).textTheme.headlineSmall
-                ?.copyWith(fontWeight: FontWeight.w700),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _SegmentButton extends StatelessWidget {
   const _SegmentButton({
     required this.label,
@@ -1538,17 +1546,6 @@ class _EmptyCard extends StatelessWidget {
   }
 }
 
-class _NoActiveTripCard extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return const _EmptyCard(
-      icon: Icons.route_outlined,
-      title: 'لا توجد رحلات نشطة حالياً',
-      detail: 'ستظهر تفاصيل الرحلة والمحطات بعد إسنادها من الفرع.',
-    );
-  }
-}
-
 class _InlineNotice extends StatelessWidget {
   const _InlineNotice({
     required this.message,
@@ -1646,75 +1643,6 @@ class SupportResetDialog extends StatelessWidget {
           child: const Text('حسناً'),
         ),
       ],
-    );
-  }
-}
-
-class _NotificationCard extends StatelessWidget {
-  const _NotificationCard({required this.notification, required this.onTap});
-
-  final DriverNotification notification;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.circular(10),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            border: Border.all(color: AppColors.outlineVariant),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Row(
-            children: [
-              if (!notification.isRead)
-                Container(
-                  width: 8,
-                  height: 8,
-                  margin: const EdgeInsetsDirectional.only(end: 9),
-                  decoration: const BoxDecoration(
-                    color: AppColors.primary,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      notification.displayTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodyMedium
-                          ?.copyWith(fontWeight: FontWeight.w600),
-                    ),
-                    Text(
-                      notification.displayMessage,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(color: AppColors.onSurfaceVariant),
-                    ),
-                  ],
-                ),
-              ),
-              if (notification.createdAt != null) ...[
-                const SizedBox(width: 8),
-                Text(
-                  _formatTime(notification.createdAt!),
-                  style: Theme.of(context).textTheme.labelSmall
-                      ?.copyWith(color: AppColors.outline),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

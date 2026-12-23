@@ -48,6 +48,7 @@ class DriverAppController extends ChangeNotifier {
   int _notificationPage = 1;
   bool _hasMoreNotifications = true;
   bool _notificationsUnreadOnly = false;
+  bool _refreshPending = false;
 
   bool get hasMoreNotifications => _hasMoreNotifications;
 
@@ -161,7 +162,12 @@ class DriverAppController extends ChangeNotifier {
 
   Future<void> refreshOperationalData() async {
     final currentDriver = driver;
-    if (currentDriver == null || isRefreshing) {
+    if (currentDriver == null) {
+      return;
+    }
+
+    if (isRefreshing) {
+      _refreshPending = true;
       return;
     }
 
@@ -179,6 +185,10 @@ class DriverAppController extends ChangeNotifier {
     } finally {
       isRefreshing = false;
       notifyListeners();
+      if (_refreshPending) {
+        _refreshPending = false;
+        await refreshOperationalData();
+      }
     }
   }
 
